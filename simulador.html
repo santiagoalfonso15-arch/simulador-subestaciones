@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulador universal de subestaciones</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Simulador didáctico de subestaciones de alta tensión: diez configuraciones (incluidas anillo y malla), unifilar operable, patio 3D, coordinación de aislamiento con catálogos, apantallamiento IEEE 998 y malla IEEE 80. Creado por Santiago Alfonso Tinoco Pachón.">
+<link rel="icon" href="img/logo-eci.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("sube-universal-theme")||"light";}catch(e){document.documentElement.dataset.theme="light";}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE work: sala de control de una subestación, para clase
+   IDEA tablero de mando: barra de configuración arriba, patio (unifilar / 3D) al centro, mando lateral
+   PICTURE el unifilar vivo y el patio 3D que cambian con la configuración
+   COLOUR igual al simulador de Termales: blanco, azul ECI #123f8c, rojo ECI #c4161c; tablero rojo = energizado, verde = sin tensión
+   TYPE Barlow Semi Condensed + Barlow, cifras en IBM Plex Mono
+   LAYOUT laptop: patio + columna de mando de 340 px; teléfono: todo apilado */
+:root{
+  --bg:#ffffff;--panel:#ffffff;--panel2:#f3f6fa;--ink:#14202b;--muted:#566373;--line:#d6dee7;
+  --accent:#123f8c;--accent-ink:#ffffff;--red:#c4161c;--blue2:#e8eef8;
+  --energ:#2160c4;--dead:#98a1a9;--fault:#e8890c;--closed:#c62828;--open:#2e7d32;--warn:#a35a00;--warnbg:#fff3e0;--okbg:#e8f5ec;--nobg:#fdecec;
+  --sky:#d7e7f4;--earth:#b8781a;--fcE:#d32f2f;--fcD:#2e9d4a;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12171b;--panel:#1a2025;--panel2:#20272d;--ink:#e3e8eb;--muted:#9aa6ae;--line:#323c43;--accent:#86aeff;--accent-ink:#0b1417;--red:#ff6066;--blue2:#1d2840;
+  --energ:#5a9cff;--dead:#5f6a72;--fault:#f0a648;--closed:#ef5350;--open:#5bbf60;--warn:#f0a648;--warnbg:#2c2216;--okbg:#17291d;--nobg:#2f1a1a;--sky:#1d2a33;--earth:#e2a53c;--fcE:#ef5350;--fcD:#55b85a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171b;--panel:#1a2025;--panel2:#20272d;--ink:#e3e8eb;--muted:#9aa6ae;--line:#323c43;--accent:#86aeff;--accent-ink:#0b1417;--red:#ff6066;--blue2:#1d2840;
+  --energ:#5a9cff;--dead:#5f6a72;--fault:#f0a648;--closed:#ef5350;--open:#5bbf60;--warn:#f0a648;--warnbg:#2c2216;--okbg:#17291d;--nobg:#2f1a1a;--sky:#1d2a33;--earth:#e2a53c;--fcE:#ef5350;--fcD:#55b85a;color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1600px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--panel);border-bottom:1px solid var(--line);position:relative}
+header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:4px;background:linear-gradient(90deg,var(--accent) 0 72%,var(--red) 72% 100%)}
+.hdr{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding-block:14px 12px}
+.logo{height:64px;width:auto;flex:none;background:#fff;border-radius:6px;padding:3px 6px}
+.brand{flex:1 1 340px;display:flex;flex-direction:column;gap:2px}
+.brand .kick{font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.brand h1 em{font-style:normal;color:var(--red)}
+.brand .cfgline{font-size:14.5px;color:var(--ink)}.brand .cfgline b{color:var(--red);font-weight:600}
+.didbtn{border:2px solid var(--closed)!important;color:var(--closed);font-weight:700}
+.didbtn[aria-pressed="true"]{background:var(--closed);color:#fff}
+.cfgbar label{font-family:var(--f-display);font-size:12px!important;letter-spacing:.08em;text-transform:uppercase}
+.cfgbar .chk{font-family:var(--f-body);letter-spacing:0;text-transform:none}
+.tab .ic{margin-right:6px;opacity:.8}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:none;padding:5px 12px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.baybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.baybar h3{margin:0;font-family:var(--f-display);font-size:18px}
+.baybar .sw{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:3px 4px 3px 9px;font-family:var(--f-mono);font-size:13px;cursor:pointer}
+.baybar .sw:hover{border-color:var(--accent)}
+.baybar .why{flex-basis:100%;font-size:13.5px;color:var(--muted)}
+.bstat{list-style:none;margin:0;padding:0}
+.bstat li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.bstat li:last-child{border-bottom:0}.bstat small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+.bstat code{font-family:var(--f-mono);font-size:13px}
+.camsel{display:flex;align-items:center;gap:6px}.camsel label{font-size:13px;color:var(--muted)}
+.stage.fs{position:fixed;inset:0;z-index:50;border-radius:0}.stage.fs #view3d{height:calc(100vh - 110px)}
+.iedpane{padding:14px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.iedtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.iec{overflow-x:auto}
+.cabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.cab{background:#5d6a72;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;border:1px solid #47535a}
+.cabh{color:#fff;font-family:var(--f-display);font-weight:700;font-size:14px}.cabh span{font-weight:500;opacity:.8;margin-left:6px;font-size:12px}
+.ied{background:#2a3035;color:#dfe6ea;border-radius:5px;padding:8px;font-size:12px;box-shadow:inset 0 0 0 1px #454e55}
+.iedh{font-weight:600;margin-bottom:6px;color:#cfd8dc}
+.lcd{background:#a9c48e;color:#15230d;font-family:var(--f-mono,monospace);font-size:12px;padding:6px 8px;border-radius:3px;white-space:pre;min-height:66px;overflow:hidden;box-shadow:inset 0 0 6px rgba(0,0,0,.35)}
+.leds{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}.ledw{display:inline-flex;align-items:center;gap:4px;font-size:11px}
+.led{width:10px;height:10px;border-radius:50%;background:#4a5257;display:inline-block}
+.led.on.g{background:#3ddc4a;box-shadow:0 0 6px #3ddc4a}.led.on.y{background:#ffc531;box-shadow:0 0 6px #ffc531}.led.on.r{background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+.led.blink{animation:blink .6s steps(2) infinite}@keyframes blink{50%{opacity:.25}}
+.fns{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.fns span{background:#3a4248;border-radius:3px;padding:1px 5px;font-size:10.5px}
+.mimic{display:flex;flex-wrap:wrap;gap:4px}.mimic span{font-family:var(--f-mono,monospace);font-size:10.5px;padding:1px 5px;border-radius:3px}.mimic .c{background:#c62828;color:#fff}.mimic .o{background:#2e7d32;color:#fff}
+.lr{background:#1f2427;color:#3ddc4a;border:1px solid #555;border-radius:3px;font:600 11px var(--f-mono,monospace);padding:3px 8px;cursor:pointer}.lr.l{color:#ffc531}
+.iedlow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}@media (max-width:900px){.iedlow{grid-template-columns:minmax(0,1fr)}}
+.iedlow h3{margin:0 0 6px;font-size:15px}
+.fsim{background:var(--panel);border:2px solid var(--accent);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ucx{font-size:11px;line-height:1.45;color:#cfd8dc}
+.soe{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:4px}.soe table{width:100%;border-collapse:collapse;font-size:12px}.soe td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}.soe td:first-child{font-family:var(--f-mono,monospace);white-space:nowrap}
+.soe tr.f td{color:var(--closed);font-weight:600}.soe tr.t td{color:var(--warn);font-weight:600}.soe tr.o td{color:var(--open)}
+.soe td:first-child{white-space:nowrap}
+.guide{position:fixed;inset:0;z-index:60;background:rgba(10,20,40,.45);display:grid;place-items:center;padding:16px}
+.guide .box{background:var(--panel);color:var(--ink);border-radius:8px;max-width:720px;width:100%;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.3);border-top:5px solid var(--accent)}
+.guide .gh{display:flex;align-items:center;gap:14px;padding:16px 18px 6px}.guide .gh img{height:46px;background:#fff;border-radius:4px;padding:2px 4px}
+.guide h2{margin:0;font-family:var(--f-display);font-size:24px;color:var(--accent)}
+.guide ol{margin:6px 0 0;padding:0 18px 0 42px;display:flex;flex-direction:column;gap:10px}
+.guide li b{color:var(--accent)} .guide li::marker{color:var(--red);font-weight:700}
+.guide .gf{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px 16px;flex-wrap:wrap}
+.brand h1{margin:0;font-family:var(--f-display);font-size:clamp(23px,2.6vw,34px);letter-spacing:.01em;line-height:1.05;font-weight:700;color:var(--accent)}
+.brand .by{font-size:14px;color:var(--muted)}.brand .by b{color:var(--red);font-weight:600}
+.hact{display:flex;gap:8px;flex-wrap:wrap}
+.cfgbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;padding-block:12px;border-bottom:1px solid var(--line)}
+.cfgbar label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+.cfgbar .grow{flex:1 1 230px}
+select,input[type=number],input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:15px}
+input[type=number]{width:6.5em}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--panel2)}
+.step button{border:0;background:none;width:32px;height:34px;cursor:pointer;font-size:18px;color:var(--accent)}
+.step span{min-width:2.2em;text-align:center;font-family:var(--f-mono)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+.btn.sm{padding:3px 9px;font-size:13px}
+.chk{display:flex!important;flex-direction:row!important;align-items:center;gap:6px!important;font-size:14px!important;color:var(--ink)!important}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;overflow-x:auto;scrollbar-width:thin}
+.tab{flex:none;border:0;border-bottom:3px solid transparent;background:none;padding:9px 14px 7px;letter-spacing:.03em;cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:16px;color:var(--muted);white-space:nowrap}
+.tab:hover{color:var(--accent)}
+.tab[aria-selected="true"]{border-bottom-color:var(--red);color:var(--accent)}
+main{padding-block:16px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media (max-width:1050px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.toolbar h2{margin:0;font-family:var(--f-display);font-size:18px;color:var(--accent);flex:1 1 auto}
+.hint{color:var(--muted);font-size:13.5px}
+.svgwrap{overflow:auto;max-height:72vh;padding:8px}
+#sld text{font-family:var(--f-display);fill:var(--ink)}
+#sld .code{font-family:var(--f-mono);font-size:9.5px;fill:var(--muted)}
+#sld .el{cursor:pointer}
+#sld .el:hover .hit,#sld .el.sel .hit{fill:var(--accent);fill-opacity:.12}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);padding:10px 14px;border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.legend i.sq{width:11px;height:11px}
+#view3d{position:relative;height:clamp(380px,66vh,780px);background:var(--sky);overflow:hidden;border-radius:0 0 6px 6px}
+#view3d canvas{display:block;width:100%;height:100%;touch-action:none}
+#tip3d{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);padding:5px 9px;border-radius:4px;font-size:13px;max-width:min(360px,80%);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+#msg3d{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:24px;text-align:center}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.card h3{font-family:var(--f-display);font-size:13px;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:var(--accent);margin:0 0 10px;padding-left:9px;border-left:3px solid var(--red)}
+.selcode{font-family:var(--f-mono);font-size:20px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid currentColor}
+.chip.closed{color:var(--closed)}.chip.open{color:var(--open)}.chip.en{color:var(--energ)}.chip.dead{color:var(--dead)}
+.msg{margin:10px 0 0;padding:8px 10px;border-radius:4px;font-size:14px;background:var(--panel2)}
+.msg.no{background:var(--warnbg);color:var(--warn)}
+.log{max-height:220px;overflow:auto;font-size:13px;margin:0;padding:0;list-style:none}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}.log time{font-family:var(--f-mono);color:var(--muted);margin-right:6px;font-size:12px}
+.log .bad{color:var(--warn)}
+.srv{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.srv span{border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:13px;text-align:center}
+.srv span.ok{border-color:var(--energ);color:var(--energ)}.srv span.no{border-color:var(--fault);color:var(--fault);font-weight:600}
+/* módulos de cálculo */
+.mod{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.mod{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+.panel h2{margin:0 0 4px;font-family:var(--f-display);font-size:22px;color:var(--accent)}
+.panel h3{margin:18px 0 8px;font-family:var(--f-display);font-size:16px;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px}
+.form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.form label{font-size:14px}.form small{display:block;color:var(--muted);font-size:12px}
+.form .u{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--muted)}
+.form select{max-width:220px}
+.verdict{padding:10px 12px;border-radius:5px;font-weight:600;margin:8px 0 12px}
+.verdict.good{background:var(--okbg);color:var(--open)}.verdict.bad{background:var(--nobg);color:var(--closed)}.verdict.wa{background:var(--warnbg);color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
+.kpis div{background:var(--panel2);border-radius:5px;padding:8px 10px}.kpis span{display:block;font-size:12.5px;color:var(--muted)}.kpis b{font-family:var(--f-mono);font-size:19px;font-weight:500;white-space:nowrap}
+.tw{overflow-x:auto;margin:6px 0}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.t th{font-family:var(--f-display);font-weight:600;color:var(--muted);font-size:13px;background:var(--panel2)}
+table.t td.n{font-family:var(--f-mono);white-space:nowrap;text-align:right}
+table.t tr.cur td{background:var(--blue2)}
+.ok{color:var(--open);font-weight:600}.no{color:var(--closed);font-weight:600}
+.f{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+.src{font-size:12.5px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
+details summary{cursor:pointer;color:var(--accent);font-weight:600}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-block:18px;font-size:13.5px;color:var(--muted)}
+footer b{color:var(--red)}
+.cfgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px}
+.cfgcards .card{cursor:pointer}.cfgcards .card.cur{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.cfgcards svg{width:100%;height:120px;display:block;background:var(--panel2);border-radius:4px;margin-bottom:8px}
+@media (max-width:600px){table.t{font-size:13px}table.t th,table.t td{padding:5px 4px}.logo{height:50px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="hdr">
+    <img class="logo" src="img/logo-eci.png" alt="Escuela Colombiana de Ingeniería Julio Garavito">
+    <div class="brand">
+      <div class="kick">Escuela Colombiana de Ingeniería Julio Garavito · Subestaciones Eléctricas · <a href="index.html" style="color:inherit">Presentación del simulador</a></div>
+      <h1>Simulador universal de subestaciones <em id="hKV">115 kV</em></h1>
+      <div class="cfgline" id="cfgline">Configuración: <b>barra principal + barra de transferencia</b></div>
+      <div class="by">Creado por <b>Santiago Alfonso Tinoco Pachón</b></div>
+    </div>
+    <div class="hact">
+      <button class="btn primary" id="bHelp" type="button">? Guía rápida</button>
+      <button class="btn" id="bNorm" type="button" title="Cierra todo como en operación normal">↺ Estado normal</button>
+      <button class="btn didbtn" id="bDid" type="button" aria-pressed="false">⚡ Modo didáctico: apagado</button>
+      <button class="btn" id="bTheme" type="button" title="Cambiar entre tema claro y oscuro">Tema oscuro</button>
+    </div>
+  </div>
+  <div class="cfgbar">
+    <label class="grow">Configuración<select id="cCfg"></select></label>
+    <label>Tensión del patio<select id="cUm"><option value="72.5">66 kV (Um 72,5)</option><option value="123">115 kV (Um 123)</option><option value="145">138 kV (Um 145)</option><option value="245">230 kV (Um 245)</option></select></label>
+    <label>Líneas<div class="step" data-k="nL"><button type="button" aria-label="Menos">−</button><span></span><button type="button" aria-label="Más">+</button></div></label>
+    <label>Transformadores<div class="step" data-k="nT"><button type="button" aria-label="Menos">−</button><span></span><button type="button" aria-label="Más">+</button></div></label>
+    <label>Reservas<div class="step" data-k="nR"><button type="button" aria-label="Menos">−</button><span></span><button type="button" aria-label="Más">+</button></div></label>
+    <label class="chk"><input type="checkbox" id="cSrc"> Las líneas también alimentan</label>
+    <button class="btn primary" id="bTermales" type="button" title="Carga la S/E Termales 115 kV del proyecto">★ Ejemplo Termales</button>
+    <button class="btn" id="bReset" type="button" title="Vuelve a los valores iniciales de todas las pestañas">Restablecer</button>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</div></header>
+
+<main class="wrap" id="main"></main>
+
+<footer><div class="wrap">
+  <p><b>Creado por Santiago Alfonso Tinoco Pachón</b> como regalo para el curso de Diseño de Subestaciones de la Escuela Colombiana de Ingeniería Julio Garavito. Base: proyecto S/E Termales 115 kV (Grupos 1 a 4) y sus calculadoras.</p>
+  <p>Normas y métodos: IEC 60071-1/-2 (coordinación de aislamiento), IEC 60815 (contaminación), RETIE 2013 (Res. 90708 de 2013) para distancias de seguridad, IEEE Std 998-2012 (apantallamiento), IEEE Std 80-2013 (malla de puesta a tierra), IEC 60865-1 (esfuerzos en barrajes). Herramienta didáctica: los resultados no reemplazan un diseño de detalle ni los datos de placa del fabricante.</p>
+</div></footer>
+
+<div class="guide" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle"><div class="box">
+  <div class="gh"><img src="img/logo-eci.png" alt=""><div><h2 id="gTitle">Guía rápida del simulador</h2><div class="hint">Simulador universal de subestaciones · creado por Santiago Alfonso Tinoco Pachón</div></div></div>
+  <ol>
+    <li><b>Configuración.</b> Arriba elija la configuración (barra sencilla, seccionada, principal + transferencia, doble barra, doble barra + transferencia, by-pass, interruptor y medio, doble interruptor, anillo o malla), la tensión y cuántas líneas, transformadores y reservas tiene. Todo se redibuja y se recalcula.</li>
+    <li><b>Unifilar.</b> Haga clic en un interruptor (52) o un seccionador (89) para abrirlo o cerrarlo. Rojo = energizado, verde = sin tensión; cuadro lleno o cuchilla vertical = cerrado. Si la maniobra es insegura, los <b>enclavamientos</b> la bloquean y le dicen por qué.</li>
+    <li><b>Fallas y mantenimiento.</b> En el panel derecho simule una falla en barra o en un circuito, con o sin falla de interruptor (50BF), y vea qué dispara y qué circuitos quedan sin servicio.</li>
+    <li><b>Patio 3D.</b> Se genera con las distancias calculadas: arrastre para girar, use la rueda para acercar y el clic derecho para desplazar. Pase el cursor sobre un equipo para ver qué es. Active <b>Zona protegida</b> o <b>Malla de tierra</b> para verlas sobre el patio.</li>
+    <li><b>Sala de control (IED).</b> En su pestaña, o haciendo clic en la casa de control del patio 3D, están los tableros de protección y control de cada bahía (adaptados a la configuración): medidas, LED, relé de bloqueo 86, selector local/remoto, secuencia de eventos y oscilografía cuando simula una falla.</li>
+    <li><b>Cálculos.</b> Las pestañas Aisladores, Distancias, Malla de tierra y Apantallamiento hacen el diseño completo con las ecuaciones del curso y catálogos reales; <b>Comparar</b> pone todas las configuraciones lado a lado.</li>
+    <li><b>Modo didáctico.</b> Apaga los enclavamientos para ver qué pasaría con una maniobra indebida (por ejemplo abrir un seccionador con carga). <b>Estado normal</b> deja todo como en operación.</li>
+  </ol>
+  <div class="gf"><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gNo"> No mostrar al abrir</label><button class="btn primary" id="gOk" type="button">Empezar</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="calculos.js"></script>
+<script src="catalogos.js"></script>
+<script src="topologia.js"></script>
+<script src="patio3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
